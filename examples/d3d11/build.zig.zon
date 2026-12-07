@@ -7,8 +7,8 @@
             .path = "../..",
         },
         .win32 = .{
-            .url = "git+https://github.com/ypsvlq/win32#ca567832f0e1d67f0d40feea0be936eccf9ccd44",
-            .hash = "win32-0.0.0-4XUubb9uBQOcYvhdop7yU6qYUoeUiL0vbKhkw8loOCLL",
+            .url = "git+https://github.com/ypsvlq/win32#f1c0146f279c593f821e20d2a634455be4c420e8",
+            .hash = "win32-0.0.0-4XUubcp1_gIWGdVKjZN-s9DBS9eBzL-EAPxb9AA3xBUw",
         },
     },
     .paths = .{

@@ -120,16 +120,16 @@ pub fn init() !void {
     }
 
     if (build_options.audio) {
-        try SUCCEED(w.CoCreateInstance(&w.CLSID_MMDeviceEnumerator, null, w.CLSCTX_ALL, &w.IID_IMMDeviceEnumerator, @ptrCast(&mm_device_enumerator)), "CoCreateInstance");
+        try SUCCEED(w.CoCreateInstance(&w.MMDeviceEnumerator, null, w.CLSCTX_ALL, &w.IID_IMMDeviceEnumerator, @ptrCast(&mm_device_enumerator)), "CoCreateInstance");
 
         var device: *w.IMMDevice = undefined;
         if (internal.audioDefaultOutputFn) |callback| {
-            if (mm_device_enumerator.GetDefaultAudioEndpoint(w.eRender, w.eConsole, @ptrCast(&device)) == w.S_OK) {
+            if (mm_device_enumerator.GetDefaultAudioEndpoint(w.EDataFlow_eRender, w.eConsole, @ptrCast(&device)) == w.S_OK) {
                 callback(internal.audio_default_output_fn_data, .{ .backend = .{ .device = device } });
             }
         }
         if (internal.audioDefaultInputFn) |callback| {
-            if (mm_device_enumerator.GetDefaultAudioEndpoint(w.eCapture, w.eConsole, @ptrCast(&device)) == w.S_OK) {
+            if (mm_device_enumerator.GetDefaultAudioEndpoint(w.EDataFlow_eCapture, w.eConsole, @ptrCast(&device)) == w.S_OK) {
                 callback(internal.audio_default_input_fn_data, .{ .backend = .{ .device = device } });
             }
         }
@@ -989,7 +989,7 @@ pub const AudioDeviceIterator = struct {
 
     pub fn init(mode: wio.AudioDeviceType) AudioDeviceIterator {
         var result = AudioDeviceIterator{};
-        if (SUCCEED(mm_device_enumerator.EnumAudioEndpoints(if (mode == .output) w.eRender else w.eCapture, w.DEVICE_STATE_ACTIVE, @ptrCast(&result.devices)), "EnumAudioEndpoints")) {
+        if (SUCCEED(mm_device_enumerator.EnumAudioEndpoints(if (mode == .output) w.EDataFlow_eRender else w.EDataFlow_eCapture, w.DEVICE_STATE_ACTIVE, @ptrCast(&result.devices)), "EnumAudioEndpoints")) {
             SUCCEED(result.devices.?.GetCount(&result.count), "IMMDeviceCollection::GetCount") catch {};
         } else |_| {}
         return result;
@@ -1210,9 +1210,9 @@ const MMNotificationClient = struct {
 
     fn OnDefaultDeviceChanged(_: *w.IMMNotificationClient, flow: i32, role: i32, id: [*c]const u16) callconv(.winapi) w.HRESULT {
         if (role == w.eConsole) {
-            const maybe_device = if (flow == w.eRender and internal.audioDefaultOutputFn != null)
+            const maybe_device = if (flow == w.EDataFlow_eRender and internal.audioDefaultOutputFn != null)
                 &mm_notification_client.default_output
-            else if (flow == w.eCapture and internal.audioDefaultInputFn != null)
+            else if (flow == w.EDataFlow_eCapture and internal.audioDefaultInputFn != null)
                 &mm_notification_client.default_input
             else
                 null;
@@ -1527,7 +1527,7 @@ fn helperWindowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM
 
             if (joysticks.get(raw.header.hDevice)) |info| {
                 const joystick = info.joystick orelse return 0;
-                const report = raw.data.hid.bRawData()[0 .. raw.data.hid.dwSizeHid * raw.data.hid.dwCount];
+                const report = @as([*]u8, &raw.data.hid.bRawData)[0 .. raw.data.hid.dwSizeHid * raw.data.hid.dwCount];
                 var data_len: u32 = @intCast(joystick.data.len);
                 if (w.HidP_GetData(w.HidP_Input, joystick.data.ptr, &data_len, @bitCast(@intFromPtr(joystick.preparsed.ptr)), report.ptr, @intCast(report.len)) == w.HIDP_STATUS_SUCCESS) {
                     @memset(joystick.buttons, false);
@@ -1580,13 +1580,13 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
 
     // when both shifts are pressed, only one keyup message is sent
     if (self.left_shift) {
-        if (w.GetAsyncKeyState(w.VK_LSHIFT) == 0) {
+        if (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_LSHIFT) == 0) {
             self.left_shift = false;
             internal.sendEvent(self.event_fn_data, .{ .button_release = .left_shift });
         }
     }
     if (self.right_shift) {
-        if (w.GetAsyncKeyState(w.VK_RSHIFT) == 0) {
+        if (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_RSHIFT) == 0) {
             self.right_shift = false;
             internal.sendEvent(self.event_fn_data, .{ .button_release = .right_shift });
         }
@@ -1687,11 +1687,11 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
             return 0;
         },
         w.WM_KEYDOWN, w.WM_SYSKEYDOWN, w.WM_KEYUP, w.WM_SYSKEYUP => {
-            if (wParam == w.VK_PROCESSKEY) {
+            if (wParam == w.VIRTUAL_KEY_VK_PROCESSKEY) {
                 return 0;
             }
 
-            if (msg == w.WM_SYSKEYDOWN and wParam == w.VK_F4) {
+            if (msg == w.WM_SYSKEYDOWN and wParam == w.VIRTUAL_KEY_VK_F4) {
                 internal.sendEvent(self.event_fn_data, .close);
             }
 
@@ -1738,10 +1738,10 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
                 if (modifier != null) {
                     internal.sendEvent(self.event_fn_data, .{
                         .modifiers = .{
-                            .control = (w.GetAsyncKeyState(w.VK_CONTROL) < 0),
-                            .shift = (w.GetAsyncKeyState(w.VK_SHIFT) < 0),
-                            .alt = (w.GetAsyncKeyState(w.VK_MENU) < 0),
-                            .gui = (w.GetAsyncKeyState(w.VK_LWIN) < 0 or w.GetAsyncKeyState(w.VK_RWIN) < 0),
+                            .control = (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_CONTROL) < 0),
+                            .shift = (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_SHIFT) < 0),
+                            .alt = (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_MENU) < 0),
+                            .gui = (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_LWIN) < 0 or w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_RWIN) < 0),
                         },
                     });
                 }
