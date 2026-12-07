@@ -11,7 +11,7 @@ jobs:
     - name: Set up Zig
       uses: mlugg/setup-zig@v2
     - name: Install packages
-      uses: awalsh128/cache-apt-pkgs-action@v1
+      uses: awalsh128/cache-apt-pkgs-action@v2
       with:
         packages: libx11-dev libxrandr-dev libxcursor-dev libglvnd-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libvulkan-dev libxext-dev libudev-dev libpulse-dev
     - name: Check formatting
