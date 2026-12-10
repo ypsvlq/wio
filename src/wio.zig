@@ -82,8 +82,9 @@ pub fn deinit() void {
 
 /// Begins the main loop, which continues as long as `func` returns true.
 ///
-/// This must be the final call on its thread, and there must be no uses of `defer` in the same scope
-/// (depending on the platform, it may return immediately, never, or when the main loop exits).
+/// Depending on the platform, this function returns immediately, never, or
+/// when the main loop exits, so it should be the last call before returning
+/// from `main` and there should be no uses of `defer` in scope.
 pub fn run(func: fn () anyerror!bool) !void {
     return backend.run(func);
 }
