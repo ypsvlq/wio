@@ -1580,13 +1580,13 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
 
     // when both shifts are pressed, only one keyup message is sent
     if (self.left_shift) {
-        if (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_LSHIFT) == 0) {
+        if (w.GetAsyncKeyState(w.VK_LSHIFT) == 0) {
             self.left_shift = false;
             internal.sendEvent(self.event_fn_data, .{ .button_release = .left_shift });
         }
     }
     if (self.right_shift) {
-        if (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_RSHIFT) == 0) {
+        if (w.GetAsyncKeyState(w.VK_RSHIFT) == 0) {
             self.right_shift = false;
             internal.sendEvent(self.event_fn_data, .{ .button_release = .right_shift });
         }
@@ -1687,11 +1687,11 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
             return 0;
         },
         w.WM_KEYDOWN, w.WM_SYSKEYDOWN, w.WM_KEYUP, w.WM_SYSKEYUP => {
-            if (wParam == w.VIRTUAL_KEY_VK_PROCESSKEY) {
+            if (wParam == w.VK_PROCESSKEY) {
                 return 0;
             }
 
-            if (msg == w.WM_SYSKEYDOWN and wParam == w.VIRTUAL_KEY_VK_F4) {
+            if (msg == w.WM_SYSKEYDOWN and wParam == w.VK_F4) {
                 internal.sendEvent(self.event_fn_data, .close);
             }
 
@@ -1738,10 +1738,10 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
                 if (modifier != null) {
                     internal.sendEvent(self.event_fn_data, .{
                         .modifiers = .{
-                            .control = (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_CONTROL) < 0),
-                            .shift = (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_SHIFT) < 0),
-                            .alt = (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_MENU) < 0),
-                            .gui = (w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_LWIN) < 0 or w.GetAsyncKeyState(w.VIRTUAL_KEY_VK_RWIN) < 0),
+                            .control = (w.GetAsyncKeyState(w.VK_CONTROL) < 0),
+                            .shift = (w.GetAsyncKeyState(w.VK_SHIFT) < 0),
+                            .alt = (w.GetAsyncKeyState(w.VK_MENU) < 0),
+                            .gui = (w.GetAsyncKeyState(w.VK_LWIN) < 0 or w.GetAsyncKeyState(w.VK_RWIN) < 0),
                         },
                     });
                 }
