@@ -24,7 +24,7 @@ extern "C" {
     void wioSize(void *, uint16, uint16);
     void wioChars(void *, const char *);
     void wioKey(void *, int32, uint8);
-    void wioButtons(void *, uint8);
+    void wioMouseButtons(void *, uint8);
     void wioMouse(void *, int16, int16);
     void wioMouseRelative(void *, int16, int16);
     void wioScroll(void *, float, float);

@@ -17,8 +17,8 @@ extern void wioChars(void *, const char *);
 extern void wioPreviewChars(void *, const char *, uint16_t, uint16_t);
 extern void wioPreviewReset(void *);
 extern void wioKey(void *, uint16_t, uint8_t);
-extern void wioButtonPress(void *, uint8_t);
-extern void wioButtonRelease(void *, uint8_t);
+extern void wioMousePress(void *, uint8_t);
+extern void wioMouseRelease(void *, uint8_t);
 extern void wioMouse(void *, int16_t, int16_t);
 extern void wioMouseRelative(void *, int16_t, int16_t);
 extern void wioMouseLeave(void *);
@@ -339,29 +339,29 @@ static void warpCursor(NSWindow *window) {
 }
 
 - (void)mouseDown:(NSEvent *)event {
-    wioButtonPress(zig, 0);
+    wioMousePress(zig, 0);
 }
 
 - (void)mouseUp:(NSEvent *)event {
-    wioButtonRelease(zig, 0);
+    wioMouseRelease(zig, 0);
 }
 
 - (void)rightMouseDown:(NSEvent *)event {
-    wioButtonPress(zig, 1);
+    wioMousePress(zig, 1);
 }
 
 - (void)rightMouseUp:(NSEvent *)event {
-    wioButtonRelease(zig, 1);
+    wioMouseRelease(zig, 1);
 }
 
 - (void)otherMouseDown:(NSEvent *)event {
     NSInteger button = [event buttonNumber];
-    if (button < 5) wioButtonPress(zig, button);
+    if (button < 5) wioMousePress(zig, button);
 }
 
 - (void)otherMouseUp:(NSEvent *)event {
     NSInteger button = [event buttonNumber];
-    if (button < 5) wioButtonRelease(zig, button);
+    if (button < 5) wioMouseRelease(zig, button);
 }
 
 - (void)mouseMoved:(NSEvent *)event {

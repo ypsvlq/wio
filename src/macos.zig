@@ -908,23 +908,23 @@ export fn wioPreviewReset(self: *Window) void {
     internal.sendEvent(self.event_fn_data, .preview_reset);
 }
 
-export fn wioKey(self: *Window, key: u16, event: u8) void {
-    if (keycodeToButton(key)) |button| {
+export fn wioKey(self: *Window, keycode: u16, event: u8) void {
+    if (convertKeycode(keycode)) |key| {
         switch (event) {
-            0 => internal.sendEvent(self.event_fn_data, .{ .button_press = button }),
-            1 => internal.sendEvent(self.event_fn_data, .{ .button_repeat = button }),
-            2 => internal.sendEvent(self.event_fn_data, .{ .button_release = button }),
+            0 => internal.sendEvent(self.event_fn_data, .{ .key_press = .{ .physical = key, .logical = key } }),
+            1 => internal.sendEvent(self.event_fn_data, .{ .key_repeat = .{ .physical = key, .logical = key } }),
+            2 => internal.sendEvent(self.event_fn_data, .{ .key_release = .{ .physical = key, .logical = key } }),
             else => unreachable,
         }
     }
 }
 
-export fn wioButtonPress(self: *Window, button: u8) void {
-    internal.sendEvent(self.event_fn_data, .{ .button_press = @fromBackingInt(@intCast(button)) });
+export fn wioMousePress(self: *Window, button: u8) void {
+    internal.sendEvent(self.event_fn_data, .{ .mouse_press = @fromBackingInt(@intCast(button)) });
 }
 
-export fn wioButtonRelease(self: *Window, button: u8) void {
-    internal.sendEvent(self.event_fn_data, .{ .button_release = @fromBackingInt(@intCast(button)) });
+export fn wioMouseRelease(self: *Window, button: u8) void {
+    internal.sendEvent(self.event_fn_data, .{ .mouse_release = @fromBackingInt(@intCast(button)) });
 }
 
 export fn wioMouse(self: *Window, x: i16, y: i16) void {
@@ -1025,8 +1025,8 @@ fn cfStringToUtf8(allocator: std.mem.Allocator, string: c.CFStringRef) ![]u8 {
     return utf8;
 }
 
-fn keycodeToButton(keycode: u16) ?wio.Button {
-    comptime var table: [0x7F]wio.Button = undefined;
+fn convertKeycode(keycode: u16) ?wio.Key {
+    comptime var table: [0x7F]wio.Key = undefined;
     comptime for (&table, 0..) |*ptr, i| {
         ptr.* = switch (i) {
             0x00 => .a,
@@ -1145,8 +1145,8 @@ fn keycodeToButton(keycode: u16) ?wio.Button {
             0x7C => .right,
             0x7D => .down,
             0x7E => .up,
-            else => .mouse_left,
+            else => @fromBackingInt(0),
         };
     };
-    return if (keycode < table.len and table[keycode] != .mouse_left) table[keycode] else null;
+    return if (keycode < table.len and @backingInt(table[keycode]) != 0) table[keycode] else null;
 }

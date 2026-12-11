@@ -741,18 +741,18 @@ const native = struct {
             var i = c.AMOTION_EVENT_BUTTON_PRIMARY;
             while (i <= c.AMOTION_EVENT_BUTTON_FORWARD) : (i <<= 1) {
                 if (changes & i != 0) {
-                    const button: wio.Button = switch (i) {
-                        c.AMOTION_EVENT_BUTTON_PRIMARY => .mouse_left,
-                        c.AMOTION_EVENT_BUTTON_SECONDARY => .mouse_right,
-                        c.AMOTION_EVENT_BUTTON_TERTIARY => .mouse_middle,
-                        c.AMOTION_EVENT_BUTTON_BACK => .mouse_back,
-                        c.AMOTION_EVENT_BUTTON_FORWARD => .mouse_forward,
+                    const button: wio.MouseButton = switch (i) {
+                        c.AMOTION_EVENT_BUTTON_PRIMARY => .left,
+                        c.AMOTION_EVENT_BUTTON_SECONDARY => .right,
+                        c.AMOTION_EVENT_BUTTON_TERTIARY => .middle,
+                        c.AMOTION_EVENT_BUTTON_BACK => .back,
+                        c.AMOTION_EVENT_BUTTON_FORWARD => .forward,
                         else => unreachable,
                     };
                     if (buttons & i != 0) {
-                        internal.sendEvent(event_fn_data, .{ .button_press = button });
+                        internal.sendEvent(event_fn_data, .{ .mouse_press = button });
                     } else {
-                        internal.sendEvent(event_fn_data, .{ .button_release = button });
+                        internal.sendEvent(event_fn_data, .{ .mouse_release = button });
                     }
                 }
             }
@@ -780,9 +780,10 @@ const native = struct {
             }
         }
 
-        const button = keycodeToButton(keycode) orelse return c.JNI_FALSE;
-        internal.sendEvent(event_fn_data, if (repeat == 0) .{ .button_press = button } else .{ .button_repeat = button });
-        updateModifiers(button, true);
+        const key = convertKeycode(keycode) orelse return c.JNI_FALSE;
+        const keys: wio.Event.Keys = .{ .physical = key, .logical = key };
+        internal.sendEvent(event_fn_data, if (repeat == 0) .{ .key_press = keys } else .{ .key_repeat = keys });
+        updateModifiers(key, true);
         return c.JNI_TRUE;
     }
 
@@ -802,9 +803,9 @@ const native = struct {
             }
         }
 
-        const button = keycodeToButton(keycode) orelse return c.JNI_FALSE;
-        internal.sendEvent(event_fn_data, .{ .button_release = button });
-        updateModifiers(button, false);
+        const key = convertKeycode(keycode) orelse return c.JNI_FALSE;
+        internal.sendEvent(event_fn_data, .{ .key_release = .{ .physical = key, .logical = key } });
+        updateModifiers(key, false);
         return c.JNI_TRUE;
     }
 
@@ -922,8 +923,8 @@ const native = struct {
     }
 };
 
-fn updateModifiers(button: wio.Button, value: bool) void {
-    const modifier = switch (button) {
+fn updateModifiers(key: wio.Key, value: bool) void {
+    const modifier = switch (key) {
         .left_control, .right_control => &modifiers.control,
         .left_shift, .right_shift => &modifiers.shift,
         .left_alt, .right_alt => &modifiers.alt,
@@ -1010,10 +1011,10 @@ fn compareInt(lhs: c.jint, rhs: c.jint) std.math.Order {
     return .eq;
 }
 
-fn keycodeToButton(keycode: i32) ?wio.Button {
+fn convertKeycode(keycode: i32) ?wio.Key {
     const start = c.AKEYCODE_0;
     const end = c.AKEYCODE_RO;
-    comptime var table: [end - start + 1]wio.Button = undefined;
+    comptime var table: [end - start + 1]wio.Key = undefined;
     comptime for (&table, start..) |*ptr, i| {
         ptr.* = switch (i) {
             c.AKEYCODE_0 => .@"0",
@@ -1127,8 +1128,8 @@ fn keycodeToButton(keycode: i32) ?wio.Button {
             c.AKEYCODE_KATAKANA_HIRAGANA => .international2,
             c.AKEYCODE_YEN => .international3,
             c.AKEYCODE_RO => .international1,
-            else => .mouse_left,
+            else => @fromBackingInt(0),
         };
     };
-    return if (keycode >= start and keycode <= end and table[@intCast(keycode - start)] != .mouse_left) table[@intCast(keycode - start)] else null;
+    return if (keycode >= start and keycode <= end and @backingInt(table[@intCast(keycode - start)]) != 0) table[@intCast(keycode - start)] else null;
 }

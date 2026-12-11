@@ -130,7 +130,7 @@ pub var globals: struct {
     im: h.XIM = undefined,
     im_style: h.XIMStyle = 0,
     xkb_event_code: c_int = undefined,
-    keycodes: [248]wio.Button = undefined,
+    keycodes: [248]wio.Key = undefined,
     xrr_event_base: c_int = undefined,
     scale: f32 = 1,
     xkb_mods: c_uint = 0,
@@ -208,16 +208,16 @@ pub fn init() !bool {
     _ = c.XkbGetNames(globals.display, h.XkbKeyNamesMask | h.XkbKeyAliasesMask, xkb);
     const names: *h.XkbNamesRec = xkb.names;
 
-    var aliases: std.AutoHashMapUnmanaged([4]u8, wio.Button) = .empty;
+    var aliases: std.AutoHashMapUnmanaged([4]u8, wio.Key) = .empty;
     defer aliases.deinit(internal.allocator);
     for (names.key_aliases[0..names.num_key_aliases]) |alias| {
-        if (nameToButton(alias.alias)) |button| {
+        if (convertKey(alias.alias)) |button| {
             try aliases.put(internal.allocator, alias.real, button);
         }
     }
 
     for (&globals.keycodes, names.keys[8..256]) |*keycode, key| {
-        keycode.* = nameToButton(key.name) orelse aliases.get(key.name) orelse .mouse_left;
+        keycode.* = convertKey(key.name) orelse aliases.get(key.name) orelse @fromBackingInt(@intCast(0));
     }
 
     var xrr_error_base: c_int = undefined;
@@ -1106,34 +1106,34 @@ fn handle(event: *h.XEvent) void {
                     return;
                 }
             }
-            const button = globals.keycodes[event.xkey.keycode - 8];
-            if (button != .mouse_left) internal.sendEvent(window.event_fn_data, .{ .button_release = button });
+            const key = globals.keycodes[event.xkey.keycode - 8];
+            if (@backingInt(key) != 0) internal.sendEvent(window.event_fn_data, .{ .key_release = .{ .physical = key, .logical = key } });
         },
         h.ButtonPress => {
-            const button: wio.Button = switch (event.xbutton.button) {
-                1 => .mouse_left,
-                2 => .mouse_middle,
-                3 => .mouse_right,
+            const button: wio.MouseButton = switch (event.xbutton.button) {
+                1 => .left,
+                2 => .middle,
+                3 => .right,
                 4 => return internal.sendEvent(window.event_fn_data, .{ .scroll_vertical = -1 }),
                 5 => return internal.sendEvent(window.event_fn_data, .{ .scroll_vertical = 1 }),
                 6 => return internal.sendEvent(window.event_fn_data, .{ .scroll_horizontal = -1 }),
                 7 => return internal.sendEvent(window.event_fn_data, .{ .scroll_horizontal = 1 }),
-                8 => .mouse_back,
-                9 => .mouse_forward,
+                8 => .back,
+                9 => .forward,
                 else => return,
             };
-            internal.sendEvent(window.event_fn_data, .{ .button_press = button });
+            internal.sendEvent(window.event_fn_data, .{ .mouse_press = button });
         },
         h.ButtonRelease => {
-            const button: wio.Button = switch (event.xbutton.button) {
-                1 => .mouse_left,
-                2 => .mouse_middle,
-                3 => .mouse_right,
-                8 => .mouse_back,
-                9 => .mouse_forward,
+            const button: wio.MouseButton = switch (event.xbutton.button) {
+                1 => .left,
+                2 => .middle,
+                3 => .right,
+                8 => .back,
+                9 => .forward,
                 else => return,
             };
-            internal.sendEvent(window.event_fn_data, .{ .button_release = button });
+            internal.sendEvent(window.event_fn_data, .{ .mouse_release = button });
         },
         h.MotionNotify => {
             if (window.relative_mouse) {
@@ -1251,9 +1251,9 @@ fn handle(event: *h.XEvent) void {
 
 fn handleKeyPress(window: *Window, event: *h.XEvent, repeat: bool) void {
     if (event.xkey.keycode != 0) {
-        const button = globals.keycodes[event.xkey.keycode - 8];
-        if (button != .mouse_left) {
-            internal.sendEvent(window.event_fn_data, if (repeat) .{ .button_repeat = button } else .{ .button_press = button });
+        const key = globals.keycodes[event.xkey.keycode - 8];
+        if (@backingInt(key) != 0) {
+            internal.sendEvent(window.event_fn_data, if (repeat) .{ .key_repeat = .{ .physical = key, .logical = key } } else .{ .key_press = .{ .physical = key, .logical = key } });
         }
     }
 
@@ -1279,8 +1279,8 @@ fn handleKeyPress(window: *Window, event: *h.XEvent, repeat: bool) void {
     }
 }
 
-fn nameToButton(name: [4]u8) ?wio.Button {
-    const kvs = [_]struct { *const [4]u8, wio.Button }{
+fn convertKey(name: [4]u8) ?wio.Key {
+    const kvs = [_]struct { *const [4]u8, wio.Key }{
         .{ "ESC\x00", .escape },
         .{ "AE01", .@"1" },
         .{ "AE02", .@"2" },
@@ -1397,7 +1397,7 @@ fn nameToButton(name: [4]u8) ?wio.Button {
         .{ "COMP", .application },
     };
     comptime var keys: [kvs.len]u32 = undefined;
-    comptime var values: [kvs.len]wio.Button = undefined;
+    comptime var values: [kvs.len]wio.Key = undefined;
     comptime for (&keys, &values, kvs) |*key, *value, kv| {
         key.* = @bitCast(kv[0].*);
         value.* = kv[1];

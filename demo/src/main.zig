@@ -89,16 +89,15 @@ fn eventFn(data: ?*anyopaque, event: wio.Event) void {
         .modifiers => |modifiers| std.log.info("modifiers: {s}{s}{s}{s}", .{ if (modifiers.control) "control " else "", if (modifiers.shift) "shift " else "", if (modifiers.alt) "alt " else "", if (modifiers.gui) "gui " else "" }),
         .char, .preview_char => |char| std.log.info("{s}: {u}", .{ @tagName(event), char }),
         .preview_cursor => |active| std.log.info("preview_cursor {}..{}", .{ active[0], active[1] }),
-        .button_press => |button| std.log.info("+{s}", .{@tagName(button)}),
-        .button_repeat => |button| std.log.info("*{s}", .{@tagName(button)}),
-        .button_release => |button| std.log.info("-{s}", .{@tagName(button)}),
+        .key_press, .key_repeat, .key_release => |key| std.log.info("{s}: {s} {s}", .{ @tagName(event), @tagName(key.physical), @tagName(key.logical) }),
+        .mouse_press, .mouse_release => |button| std.log.info("{s}: {s}", .{ @tagName(event), @tagName(button) }),
         .mouse => |mouse| std.log.info("({},{})", .{ mouse.x, mouse.y }),
         .mouse_relative => |mouse| std.log.info("{},{}", .{ mouse.x, mouse.y }),
         .scroll_vertical, .scroll_horizontal => |value| std.log.info("{s} {d}", .{ @tagName(event), value }),
         .touch => |touch| std.log.info("touch {}: ({},{})", .{ touch.id, touch.x, touch.y }),
         .touch_end => |touch| std.log.info("touch {}: {s}", .{ touch.id, if (touch.ignore) "ignore" else "end" }),
         .gesture_zoom, .gesture_rotate => |value| std.log.info("{s} {}", .{ @tagName(event), value }),
-        .gesture_ignore => |ignore| std.log.info("gesture_ignore {}", .{ignore}),
+        .gesture_ignore => std.log.info("gesture_ignore", .{}),
         .drop_position => |drop| std.log.info("drop_position ({},{})", .{ drop.x, drop.y }),
         else => std.log.info("{s}", .{@tagName(event)}),
     }
@@ -188,17 +187,17 @@ var request_attention = false;
 
 fn actionEvent(event: wio.Event) !void {
     switch (event) {
-        .button_press, .button_repeat => |button| {
+        .key_press, .key_repeat => |key| {
             if (actions) {
-                try action(button);
-            } else if (button == .left_control or button == .right_control) {
+                try action(key.physical);
+            } else if (key.physical == .left_control or key.physical == .right_control) {
                 actions = true;
             }
         },
-        .button_release => |button| {
-            if (button == .left_control or button == .right_control) {
+        .key_release => |key| {
+            if (key.physical == .left_control or key.physical == .right_control) {
                 actions = false;
-            } else if (!builtin.single_threaded and button == .f12) {
+            } else if (!builtin.single_threaded and key.physical == .f12) {
                 const thread = try std.Thread.spawn(.{}, cancelWait, .{});
                 thread.detach();
                 const start = std.Io.Clock.awake.now(io).toMilliseconds();
@@ -223,8 +222,8 @@ var relative_mouse = false;
 var draw_available_events = false;
 var cursor: u8 = 0;
 
-fn action(button: wio.Button) !void {
-    switch (button) {
+fn action(key: wio.Key) !void {
+    switch (key) {
         .enter => {
             if (maybe_window2 == null) {
                 events2 = .empty;

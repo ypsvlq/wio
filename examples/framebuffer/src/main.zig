@@ -85,8 +85,8 @@ fn loop() !bool {
                     t +%= 1;
                 }
             },
-            .button_press => |button| {
-                if (button == .r) {
+            .key_press => |key| {
+                if (key.physical == .r) {
                     rect = !rect;
                 }
             },

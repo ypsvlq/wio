@@ -1582,13 +1582,13 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
     if (self.left_shift) {
         if (w.GetAsyncKeyState(w.VK_LSHIFT) == 0) {
             self.left_shift = false;
-            internal.sendEvent(self.event_fn_data, .{ .button_release = .left_shift });
+            internal.sendEvent(self.event_fn_data, .{ .key_release = .{ .physical = .left_shift, .logical = .left_shift } });
         }
     }
     if (self.right_shift) {
         if (w.GetAsyncKeyState(w.VK_RSHIFT) == 0) {
             self.right_shift = false;
-            internal.sendEvent(self.event_fn_data, .{ .button_release = .right_shift });
+            internal.sendEvent(self.event_fn_data, .{ .key_release = .{ .physical = .right_shift, .logical = .right_shift } });
         }
     }
 
@@ -1709,8 +1709,12 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
                 }
             }
 
-            if (scancodeToButton(scancode)) |button| {
-                const modifier = switch (button) {
+            if (convertScancode(scancode)) |physical| {
+                const keys: wio.Event.Keys = .{
+                    .physical = physical,
+                    .logical = convertVirtualKey(wParam) orelse physical,
+                };
+                const modifier = switch (keys.physical) {
                     .left_shift => &self.left_shift,
                     .right_shift => &self.right_shift,
                     .left_control => &self.left_control,
@@ -1729,10 +1733,10 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
                         repeat = ptr.*;
                         ptr.* = true;
                     }
-                    internal.sendEvent(self.event_fn_data, if (repeat) .{ .button_repeat = button } else .{ .button_press = button });
+                    internal.sendEvent(self.event_fn_data, if (repeat) .{ .key_repeat = keys } else .{ .key_press = keys });
                 } else {
                     if (modifier) |ptr| ptr.* = false;
-                    internal.sendEvent(self.event_fn_data, .{ .button_release = button });
+                    internal.sendEvent(self.event_fn_data, .{ .key_release = keys });
                 }
 
                 if (modifier != null) {
@@ -1757,11 +1761,11 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
         w.WM_XBUTTONDOWN,
         w.WM_XBUTTONUP,
         => {
-            const button: wio.Button = switch (msg) {
-                w.WM_LBUTTONDOWN, w.WM_LBUTTONUP => .mouse_left,
-                w.WM_RBUTTONDOWN, w.WM_RBUTTONUP => .mouse_right,
-                w.WM_MBUTTONDOWN, w.WM_MBUTTONUP => .mouse_middle,
-                else => if (HIWORD(wParam) == w.XBUTTON1) .mouse_back else .mouse_forward,
+            const button: wio.MouseButton = switch (msg) {
+                w.WM_LBUTTONDOWN, w.WM_LBUTTONUP => .left,
+                w.WM_RBUTTONDOWN, w.WM_RBUTTONUP => .right,
+                w.WM_MBUTTONDOWN, w.WM_MBUTTONUP => .middle,
+                else => if (HIWORD(wParam) == w.XBUTTON1) .back else .forward,
             };
 
             switch (msg) {
@@ -1769,8 +1773,8 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
                 w.WM_MBUTTONDOWN,
                 w.WM_RBUTTONDOWN,
                 w.WM_XBUTTONDOWN,
-                => internal.sendEvent(self.event_fn_data, .{ .button_press = button }),
-                else => internal.sendEvent(self.event_fn_data, .{ .button_release = button }),
+                => internal.sendEvent(self.event_fn_data, .{ .mouse_press = button }),
+                else => internal.sendEvent(self.event_fn_data, .{ .mouse_release = button }),
             }
 
             return if (msg == w.WM_XBUTTONDOWN or msg == w.WM_XBUTTONUP) w.TRUE else 0;
@@ -1855,8 +1859,111 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
     }
 }
 
-fn scancodeToButton(scancode: u9) ?wio.Button {
-    comptime var table: [0x15D]wio.Button = undefined;
+fn convertVirtualKey(vk: w.WPARAM) ?wio.Key {
+    comptime var table: [w.VK_OEM_7]wio.Key = undefined;
+    comptime for (&table, 1..) |*ptr, i| {
+        ptr.* = switch (i) {
+            w.VK_BACK => .backspace,
+            w.VK_TAB => .tab,
+            w.VK_RETURN => .enter,
+            w.VK_SHIFT => .left_shift,
+            w.VK_CONTROL => .left_control,
+            w.VK_MENU => .left_alt,
+            w.VK_PAUSE => .pause,
+            w.VK_CAPITAL => .caps_lock,
+            w.VK_ESCAPE => .escape,
+            w.VK_SPACE => .space,
+            w.VK_PRIOR => .page_up,
+            w.VK_NEXT => .page_down,
+            w.VK_END => .end,
+            w.VK_HOME => .home,
+            w.VK_LEFT => .left,
+            w.VK_UP => .up,
+            w.VK_RIGHT => .right,
+            w.VK_DOWN => .down,
+            w.VK_INSERT => .insert,
+            w.VK_DELETE => .delete,
+            w.VK_0 => .@"0",
+            w.VK_1 => .@"1",
+            w.VK_2 => .@"2",
+            w.VK_3 => .@"3",
+            w.VK_4 => .@"4",
+            w.VK_5 => .@"5",
+            w.VK_6 => .@"6",
+            w.VK_7 => .@"7",
+            w.VK_8 => .@"8",
+            w.VK_9 => .@"9",
+            w.VK_A => .a,
+            w.VK_B => .b,
+            w.VK_C => .c,
+            w.VK_D => .d,
+            w.VK_E => .e,
+            w.VK_F => .f,
+            w.VK_G => .g,
+            w.VK_H => .h,
+            w.VK_I => .i,
+            w.VK_J => .j,
+            w.VK_K => .k,
+            w.VK_L => .l,
+            w.VK_M => .m,
+            w.VK_N => .n,
+            w.VK_O => .o,
+            w.VK_P => .p,
+            w.VK_Q => .q,
+            w.VK_R => .r,
+            w.VK_S => .s,
+            w.VK_T => .t,
+            w.VK_U => .u,
+            w.VK_V => .v,
+            w.VK_W => .w,
+            w.VK_X => .x,
+            w.VK_Y => .y,
+            w.VK_Z => .z,
+            w.VK_LWIN => .left_gui,
+            w.VK_F1 => .f1,
+            w.VK_F2 => .f2,
+            w.VK_F3 => .f3,
+            w.VK_F4 => .f4,
+            w.VK_F5 => .f5,
+            w.VK_F6 => .f6,
+            w.VK_F7 => .f7,
+            w.VK_F8 => .f8,
+            w.VK_F9 => .f9,
+            w.VK_F10 => .f10,
+            w.VK_F11 => .f11,
+            w.VK_F12 => .f12,
+            w.VK_F13 => .f13,
+            w.VK_F14 => .f14,
+            w.VK_F15 => .f15,
+            w.VK_F16 => .f16,
+            w.VK_F17 => .f17,
+            w.VK_F18 => .f18,
+            w.VK_F19 => .f19,
+            w.VK_F20 => .f20,
+            w.VK_F21 => .f21,
+            w.VK_F22 => .f22,
+            w.VK_F23 => .f23,
+            w.VK_F24 => .f24,
+            w.VK_SCROLL => .scroll_lock,
+            w.VK_OEM_1 => .semicolon,
+            w.VK_OEM_PLUS => .equals,
+            w.VK_OEM_COMMA => .comma,
+            w.VK_OEM_MINUS => .minus,
+            w.VK_OEM_PERIOD => .dot,
+            w.VK_OEM_2 => .slash,
+            w.VK_OEM_3 => .grave,
+            w.VK_OEM_4 => .left_bracket,
+            w.VK_OEM_5 => .backslash,
+            w.VK_OEM_6 => .right_bracket,
+            w.VK_OEM_7 => .apostrophe,
+            else => @fromBackingInt(0),
+        };
+    };
+    return if (vk > 0 and vk <= table.len and @backingInt(table[vk - 1]) != 0) table[vk - 1] else null;
+}
+
+fn convertScancode(scancode: u9) ?wio.Key {
+    comptime var table: [0x15D]wio.Key = undefined;
     comptime for (&table, 1..) |*ptr, i| {
         ptr.* = switch (i) {
             0x1 => .escape,
@@ -1989,8 +2096,8 @@ fn scancodeToButton(scancode: u9) ?wio.Button {
             0x15B => .left_gui,
             0x15C => .right_gui,
             0x15D => .application,
-            else => .mouse_left,
+            else => @fromBackingInt(0),
         };
     };
-    return if (scancode > 0 and scancode <= table.len and table[scancode - 1] != .mouse_left) table[scancode - 1] else null;
+    return if (scancode > 0 and scancode <= table.len and @backingInt(table[scancode - 1]) != 0) table[scancode - 1] else null;
 }

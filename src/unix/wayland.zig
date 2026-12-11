@@ -288,7 +288,7 @@ pub fn update() void {
         if (globals.keyboard_focus) |focus| {
             const now = std.Io.Clock.awake.now(internal.io).toMilliseconds();
             if (now > globals.repeat_timestamp) {
-                focus.pushKeyEvent(globals.repeat_key, .button_repeat);
+                focus.pushKeyEvent(globals.repeat_key, .key_repeat);
                 globals.repeat_timestamp = now + globals.repeat_period;
             }
         }
@@ -721,8 +721,8 @@ pub const Window = struct {
     }
 
     fn pushKeyEvent(self: *Window, key: u32, comptime event: wio.EventType) void {
-        if (keyToButton(key)) |button| {
-            internal.sendEvent(self.event_fn_data, @unionInit(wio.Event, @tagName(event), button));
+        if (convertKey(key)) |button| {
+            internal.sendEvent(self.event_fn_data, @unionInit(wio.Event, @tagName(event), .{ .physical = button, .logical = button }));
         }
 
         if (self.text_options) |_| {
@@ -970,14 +970,14 @@ fn keyboardKey(_: ?*anyopaque, _: ?*h.wl_keyboard, serial: u32, _: u32, key: u32
     globals.last_serial = serial;
     if (globals.keyboard_focus) |window| {
         if (state == h.WL_KEYBOARD_KEY_STATE_PRESSED) {
-            window.pushKeyEvent(key, .button_press);
+            window.pushKeyEvent(key, .key_press);
             if (globals.repeat_period > 0) {
                 globals.repeat_key = key;
                 globals.repeat_timestamp = std.Io.Clock.awake.now(internal.io).toMilliseconds() + globals.repeat_delay;
             }
         } else {
-            if (keyToButton(key)) |button| {
-                internal.sendEvent(window.event_fn_data, .{ .button_release = button });
+            if (convertKey(key)) |button| {
+                internal.sendEvent(window.event_fn_data, .{ .key_release = .{ .physical = button, .logical = button } });
             }
             if (key == globals.repeat_key) {
                 globals.repeat_key = 0;
@@ -1045,15 +1045,15 @@ fn pointerMotion(_: ?*anyopaque, _: ?*h.wl_pointer, _: u32, surface_x: h.wl_fixe
 fn pointerButton(_: ?*anyopaque, _: ?*h.wl_pointer, serial: u32, _: u32, button: u32, state: h.wl_pointer_button_state) callconv(.c) void {
     globals.last_serial = serial;
     if (globals.pointer_focus) |window| {
-        const wio_button: wio.Button = switch (button) {
-            0x110 => .mouse_left,
-            0x111 => .mouse_right,
-            0x112 => .mouse_middle,
-            0x113 => .mouse_back,
-            0x114 => .mouse_forward,
+        const wio_button: wio.MouseButton = switch (button) {
+            0x110 => .left,
+            0x111 => .right,
+            0x112 => .middle,
+            0x113 => .back,
+            0x114 => .forward,
             else => return,
         };
-        internal.sendEvent(window.event_fn_data, if (state == h.WL_POINTER_BUTTON_STATE_PRESSED) .{ .button_press = wio_button } else .{ .button_release = wio_button });
+        internal.sendEvent(window.event_fn_data, if (state == h.WL_POINTER_BUTTON_STATE_PRESSED) .{ .mouse_press = wio_button } else .{ .mouse_release = wio_button });
     }
 }
 
@@ -1487,8 +1487,8 @@ fn frameCommit(_: ?*h.libdecor_frame, data: ?*anyopaque) callconv(.c) void {
 
 fn frameDismissPopup(_: ?*h.libdecor_frame, _: [*c]const u8, _: ?*anyopaque) callconv(.c) void {}
 
-fn keyToButton(key: u32) ?wio.Button {
-    comptime var table: [127]wio.Button = undefined;
+fn convertKey(key: u32) ?wio.Key {
+    comptime var table: [127]wio.Key = undefined;
     comptime for (&table, 1..) |*ptr, i| {
         ptr.* = switch (i) {
             1 => .escape,
@@ -1605,8 +1605,8 @@ fn keyToButton(key: u32) ?wio.Button {
             125 => .left_gui,
             126 => .right_gui,
             127 => .application,
-            else => .mouse_left,
+            else => @fromBackingInt(0),
         };
     };
-    return if (key > 0 and key <= table.len and table[key - 1] != .mouse_left) table[key - 1] else null;
+    return if (key > 0 and key <= table.len and @backingInt(table[key - 1]) != 0) table[key - 1] else null;
 }

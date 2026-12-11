@@ -646,10 +646,12 @@ pub const Event = union(enum) {
     /// Only sent when `Window.enableTextInput` has been called.
     preview_cursor: [2]u16,
 
-    button_press: Button,
-    button_repeat: Button,
-    button_release: Button,
+    key_press: Keys,
+    key_repeat: Keys,
+    key_release: Keys,
 
+    mouse_press: MouseButton,
+    mouse_release: MouseButton,
     /// Relative to the top-left corner of the window.
     mouse: Position,
     /// Relative to the last mouse position.
@@ -673,6 +675,11 @@ pub const Event = union(enum) {
     /// Relative to the top-left corner of the window.
     drop_position: Position,
     drop_end: void,
+
+    pub const Keys = struct {
+        physical: Key,
+        logical: Key,
+    };
 
     pub const Touch = struct {
         id: u8,
@@ -749,14 +756,17 @@ pub const Cursor = enum {
     zoom_out,
 };
 
+pub const MouseButton = enum {
+    left,
+    right,
+    middle,
+    back,
+    forward,
+};
+
 /// See https://www.usb.org/sites/default/files/hut1_7.pdf
-pub const Button = enum {
-    mouse_left,
-    mouse_right,
-    mouse_middle,
-    mouse_back,
-    mouse_forward,
-    a,
+pub const Key = enum(u8) {
+    a = 1,
     b,
     c,
     d,
@@ -882,6 +892,7 @@ pub const Button = enum {
     right_shift,
     right_alt,
     right_gui,
+    _,
 };
 
 fn assertFeature(feature: anytype) void {

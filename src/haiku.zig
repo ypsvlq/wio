@@ -559,11 +559,11 @@ export fn wioChars(self: *Window, chars: [*:0]const u8) void {
 }
 
 export fn wioKey(self: *Window, key: i32, event: u8) void {
-    if (keyToButton(key)) |button| {
+    if (convertKey(key)) |physical| {
         internal.sendEvent(self.event_fn_data, switch (event) {
-            0 => .{ .button_press = button },
-            1 => .{ .button_repeat = button },
-            2 => .{ .button_release = button },
+            0 => .{ .key_press = .{ .physical = physical, .logical = physical } },
+            1 => .{ .key_repeat = .{ .physical = physical, .logical = physical } },
+            2 => .{ .key_release = .{ .physical = physical, .logical = physical } },
             else => unreachable,
         });
     }
@@ -574,9 +574,9 @@ export fn wioButtons(self: *Window, buttons: u8) void {
     var iter = changes.iterator(.{});
     while (iter.next()) |i| {
         if (self.buttons.isSet(i)) {
-            internal.sendEvent(self.event_fn_data, .{ .button_release = @fromBackingInt(@intCast(i)) });
+            internal.sendEvent(self.event_fn_data, .{ .mouse_release = @fromBackingInt(@intCast(i)) });
         } else {
-            internal.sendEvent(self.event_fn_data, .{ .button_press = @fromBackingInt(@intCast(i)) });
+            internal.sendEvent(self.event_fn_data, .{ .mouse_press = @fromBackingInt(@intCast(i)) });
         }
     }
     self.buttons = self.buttons.xorWith(changes);
@@ -645,8 +645,8 @@ fn drawAvailableThread(window: *Window) void {
     }
 }
 
-fn keyToButton(key: i32) ?wio.Button {
-    comptime var table: [0x7F]wio.Button = undefined;
+fn convertKey(key: i32) ?wio.Key {
+    comptime var table: [0x7F]wio.Key = undefined;
     comptime for (&table, 1..) |*ptr, i| {
         ptr.* = switch (i) {
             0x1 => .escape,
@@ -757,8 +757,8 @@ fn keyToButton(key: i32) ?wio.Button {
             0x6A => .kp_equals,
             0x7E => .print_screen, // sysrq
             0x7F => .pause, // break
-            else => .mouse_left,
+            else => @fromBackingInt(0),
         };
     };
-    return if (key > 0 and key <= table.len and table[@intCast(key - 1)] != .mouse_left) table[@intCast(key - 1)] else null;
+    return if (key > 0 and key <= table.len and @backingInt(table[@intCast(key - 1)]) != 0) table[@intCast(key - 1)] else null;
 }
