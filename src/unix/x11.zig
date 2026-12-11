@@ -37,6 +37,7 @@ var imports: extern struct {
     XFilterEvent: *const fn ([*c]h.XEvent, h.Window) callconv(.c) c_int,
     XPeekEvent: *const fn (?*h.Display, [*c]h.XEvent) callconv(.c) c_int,
     XGetWindowProperty: *const fn (?*h.Display, h.Window, h.Atom, c_long, c_long, c_int, h.Atom, [*c]h.Atom, [*c]c_int, [*c]c_ulong, [*c]c_ulong, [*c][*c]u8) callconv(.c) c_int,
+    XLookupKeysym: *const fn ([*c]h.XKeyEvent, c_int) callconv(.c) h.KeySym,
     Xutf8LookupString: *const fn (h.XIC, [*c]h.XKeyPressedEvent, [*c]u8, c_int, [*c]h.KeySym, [*c]c_int) callconv(.c) c_int,
     XSendEvent: *const fn (?*h.Display, h.Window, c_int, c_long, [*c]h.XEvent) callconv(.c) c_int,
     XSetICValues: *const fn (h.XIC, ...) callconv(.c) [*c]u8,
@@ -1106,8 +1107,11 @@ fn handle(event: *h.XEvent) void {
                     return;
                 }
             }
-            const key = globals.keycodes[event.xkey.keycode - 8];
-            if (@backingInt(key) != 0) internal.sendEvent(window.event_fn_data, .{ .key_release = .{ .physical = key, .logical = key } });
+            const physical = globals.keycodes[event.xkey.keycode - 8];
+            if (@backingInt(physical) != 0) {
+                const sym = c.XLookupKeysym(&event.xkey, 0);
+                internal.sendEvent(window.event_fn_data, .{ .key_release = .{ .physical = physical, .logical = convertSym(sym) orelse physical } });
+            }
         },
         h.ButtonPress => {
             const button: wio.MouseButton = switch (event.xbutton.button) {
@@ -1251,9 +1255,11 @@ fn handle(event: *h.XEvent) void {
 
 fn handleKeyPress(window: *Window, event: *h.XEvent, repeat: bool) void {
     if (event.xkey.keycode != 0) {
-        const key = globals.keycodes[event.xkey.keycode - 8];
-        if (@backingInt(key) != 0) {
-            internal.sendEvent(window.event_fn_data, if (repeat) .{ .key_repeat = .{ .physical = key, .logical = key } } else .{ .key_press = .{ .physical = key, .logical = key } });
+        const physical = globals.keycodes[event.xkey.keycode - 8];
+        if (@backingInt(physical) != 0) {
+            const sym = c.XLookupKeysym(&event.xkey, 0);
+            const keys: wio.Event.Keys = .{ .physical = physical, .logical = convertSym(sym) orelse physical };
+            internal.sendEvent(window.event_fn_data, if (repeat) .{ .key_repeat = keys } else .{ .key_press = keys });
         }
     }
 
@@ -1277,6 +1283,108 @@ fn handleKeyPress(window: *Window, event: *h.XEvent, repeat: bool) void {
             }
         }
     }
+}
+
+fn convertSym(sym: c_ulong) ?wio.Key {
+    return switch (sym) {
+        h.XK_BackSpace => .backspace,
+        h.XK_Tab => .tab,
+        h.XK_Return => .enter,
+        h.XK_Pause => .pause,
+        h.XK_Scroll_Lock => .scroll_lock,
+        h.XK_Escape => .escape,
+        h.XK_Delete => .delete,
+        h.XK_Home => .home,
+        h.XK_Left => .left,
+        h.XK_Up => .up,
+        h.XK_Right => .right,
+        h.XK_Down => .down,
+        h.XK_Prior => .page_up,
+        h.XK_Next => .page_down,
+        h.XK_End => .end,
+        h.XK_Insert => .insert,
+        h.XK_F1 => .f1,
+        h.XK_F2 => .f2,
+        h.XK_F3 => .f3,
+        h.XK_F4 => .f4,
+        h.XK_F5 => .f5,
+        h.XK_F6 => .f6,
+        h.XK_F7 => .f7,
+        h.XK_F8 => .f8,
+        h.XK_F9 => .f9,
+        h.XK_F10 => .f10,
+        h.XK_F11 => .f11,
+        h.XK_F12 => .f12,
+        h.XK_F13 => .f13,
+        h.XK_F14 => .f14,
+        h.XK_F15 => .f15,
+        h.XK_F16 => .f16,
+        h.XK_F17 => .f17,
+        h.XK_F18 => .f18,
+        h.XK_F19 => .f19,
+        h.XK_F20 => .f20,
+        h.XK_F21 => .f21,
+        h.XK_F22 => .f22,
+        h.XK_F23 => .f23,
+        h.XK_F24 => .f24,
+        h.XK_Shift_L => .left_shift,
+        h.XK_Shift_R => .right_shift,
+        h.XK_Control_L => .left_control,
+        h.XK_Control_R => .right_control,
+        h.XK_Caps_Lock => .caps_lock,
+        h.XK_Alt_L => .left_alt,
+        h.XK_Alt_R => .right_alt,
+        h.XK_Super_L => .left_gui,
+        h.XK_space => .space,
+        h.XK_apostrophe => .apostrophe,
+        h.XK_comma => .comma,
+        h.XK_minus => .minus,
+        h.XK_period => .dot,
+        h.XK_slash => .slash,
+        h.XK_0 => .@"0",
+        h.XK_1 => .@"1",
+        h.XK_2 => .@"2",
+        h.XK_3 => .@"3",
+        h.XK_4 => .@"4",
+        h.XK_5 => .@"5",
+        h.XK_6 => .@"6",
+        h.XK_7 => .@"7",
+        h.XK_8 => .@"8",
+        h.XK_9 => .@"9",
+        h.XK_semicolon => .semicolon,
+        h.XK_equal => .equals,
+        h.XK_bracketleft => .left_bracket,
+        h.XK_backslash => .backslash,
+        h.XK_bracketright => .right_bracket,
+        h.XK_grave => .grave,
+        h.XK_a => .a,
+        h.XK_b => .b,
+        h.XK_c => .c,
+        h.XK_d => .d,
+        h.XK_e => .e,
+        h.XK_f => .f,
+        h.XK_g => .g,
+        h.XK_h => .h,
+        h.XK_i => .i,
+        h.XK_j => .j,
+        h.XK_k => .k,
+        h.XK_l => .l,
+        h.XK_m => .m,
+        h.XK_n => .n,
+        h.XK_o => .o,
+        h.XK_p => .p,
+        h.XK_q => .q,
+        h.XK_r => .r,
+        h.XK_s => .s,
+        h.XK_t => .t,
+        h.XK_u => .u,
+        h.XK_v => .v,
+        h.XK_w => .w,
+        h.XK_x => .x,
+        h.XK_y => .y,
+        h.XK_z => .z,
+        else => null,
+    };
 }
 
 fn convertKey(name: [4]u8) ?wio.Key {
