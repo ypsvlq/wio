@@ -1860,11 +1860,13 @@ fn windowProc(window: w.HWND, msg: u32, wParam: w.WPARAM, lParam: w.LPARAM) call
 }
 
 fn convertVirtualKey(vk: w.WPARAM) ?wio.Key {
-    comptime var table: [w.VK_OEM_7]wio.Key = undefined;
+    comptime var table: [w.VK_OEM_8]wio.Key = undefined;
     comptime for (&table, 1..) |*ptr, i| {
         ptr.* = switch (i) {
+            w.VK_CANCEL => .pause,
             w.VK_BACK => .backspace,
             w.VK_TAB => .tab,
+            w.VK_CLEAR => .kp_5,
             w.VK_RETURN => .enter,
             w.VK_SHIFT => .left_shift,
             w.VK_CONTROL => .left_control,
@@ -1881,6 +1883,7 @@ fn convertVirtualKey(vk: w.WPARAM) ?wio.Key {
             w.VK_UP => .up,
             w.VK_RIGHT => .right,
             w.VK_DOWN => .down,
+            w.VK_SNAPSHOT => .print_screen,
             w.VK_INSERT => .insert,
             w.VK_DELETE => .delete,
             w.VK_0 => .@"0",
@@ -1920,6 +1923,22 @@ fn convertVirtualKey(vk: w.WPARAM) ?wio.Key {
             w.VK_Y => .y,
             w.VK_Z => .z,
             w.VK_LWIN => .left_gui,
+            w.VK_APPS => .application,
+            w.VK_NUMPAD0 => .kp_0,
+            w.VK_NUMPAD1 => .kp_1,
+            w.VK_NUMPAD2 => .kp_2,
+            w.VK_NUMPAD3 => .kp_3,
+            w.VK_NUMPAD4 => .kp_4,
+            w.VK_NUMPAD5 => .kp_5,
+            w.VK_NUMPAD6 => .kp_6,
+            w.VK_NUMPAD7 => .kp_7,
+            w.VK_NUMPAD8 => .kp_8,
+            w.VK_NUMPAD9 => .kp_9,
+            w.VK_MULTIPLY => .kp_star,
+            w.VK_ADD => .kp_plus,
+            w.VK_SUBTRACT => .kp_minus,
+            w.VK_DECIMAL => .kp_dot,
+            w.VK_DIVIDE => .kp_slash,
             w.VK_F1 => .f1,
             w.VK_F2 => .f2,
             w.VK_F3 => .f3,
@@ -1944,6 +1963,7 @@ fn convertVirtualKey(vk: w.WPARAM) ?wio.Key {
             w.VK_F22 => .f22,
             w.VK_F23 => .f23,
             w.VK_F24 => .f24,
+            w.VK_NUMLOCK => .num_lock,
             w.VK_SCROLL => .scroll_lock,
             w.VK_OEM_1 => .semicolon,
             w.VK_OEM_PLUS => .equals,
@@ -1956,6 +1976,7 @@ fn convertVirtualKey(vk: w.WPARAM) ?wio.Key {
             w.VK_OEM_5 => .backslash,
             w.VK_OEM_6 => .right_bracket,
             w.VK_OEM_7 => .apostrophe,
+            w.VK_OEM_8 => .grave,
             else => @fromBackingInt(0),
         };
     };
