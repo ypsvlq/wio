@@ -110,6 +110,7 @@ pub var globals: struct {
 
     xkb: *h.xkb_context = undefined,
     keymap: ?*h.xkb_keymap = null,
+    xkb_empty_state: ?*h.xkb_state = null,
     xkb_state: ?*h.xkb_state = null,
     compose_state: ?*h.xkb_compose_state = null,
 
@@ -721,8 +722,9 @@ pub const Window = struct {
     }
 
     fn pushKeyEvent(self: *Window, key: u32, comptime event: wio.EventType) void {
-        if (convertKey(key)) |button| {
-            internal.sendEvent(self.event_fn_data, @unionInit(wio.Event, @tagName(event), .{ .physical = button, .logical = button }));
+        if (convertKey(key)) |physical| {
+            const logical = convertSym(c.xkb_state_key_get_one_sym(globals.xkb_empty_state, key + 8)) orelse physical;
+            internal.sendEvent(self.event_fn_data, @unionInit(wio.Event, @tagName(event), .{ .physical = physical, .logical = logical }));
         }
 
         if (self.text_options) |_| {
@@ -941,11 +943,13 @@ fn keyboardKeymap(_: ?*anyopaque, _: ?*h.wl_keyboard, _: h.wl_keyboard_keymap_fo
     defer _ = std.c.close(fd);
     c.xkb_keymap_unref(globals.keymap);
     c.xkb_state_unref(globals.xkb_state);
+    c.xkb_state_unref(globals.xkb_empty_state);
 
     const string = std.c.mmap(null, size, .{ .READ = true }, .{ .TYPE = .PRIVATE }, fd, 0);
     defer _ = std.c.munmap(@alignCast(string), size);
 
     globals.keymap = c.xkb_keymap_new_from_string(globals.xkb, @ptrCast(string), h.XKB_KEYMAP_FORMAT_TEXT_V1, h.XKB_KEYMAP_COMPILE_NO_FLAGS);
+    globals.xkb_empty_state = c.xkb_state_new(globals.keymap);
     globals.xkb_state = c.xkb_state_new(globals.keymap);
 }
 
@@ -976,8 +980,9 @@ fn keyboardKey(_: ?*anyopaque, _: ?*h.wl_keyboard, serial: u32, _: u32, key: u32
                 globals.repeat_timestamp = std.Io.Clock.awake.now(internal.io).toMilliseconds() + globals.repeat_delay;
             }
         } else {
-            if (convertKey(key)) |button| {
-                internal.sendEvent(window.event_fn_data, .{ .key_release = .{ .physical = button, .logical = button } });
+            if (convertKey(key)) |physical| {
+                const logical = convertSym(c.xkb_state_key_get_one_sym(globals.xkb_empty_state, key + 8)) orelse physical;
+                internal.sendEvent(window.event_fn_data, .{ .key_release = .{ .physical = physical, .logical = logical } });
             }
             if (key == globals.repeat_key) {
                 globals.repeat_key = 0;
@@ -1486,6 +1491,108 @@ fn frameCommit(_: ?*h.libdecor_frame, data: ?*anyopaque) callconv(.c) void {
 }
 
 fn frameDismissPopup(_: ?*h.libdecor_frame, _: [*c]const u8, _: ?*anyopaque) callconv(.c) void {}
+
+fn convertSym(sym: h.xkb_keysym_t) ?wio.Key {
+    return switch (sym) {
+        h.XKB_KEY_BackSpace => .backspace,
+        h.XKB_KEY_Tab => .tab,
+        h.XKB_KEY_Return => .enter,
+        h.XKB_KEY_Pause => .pause,
+        h.XKB_KEY_Scroll_Lock => .scroll_lock,
+        h.XKB_KEY_Escape => .escape,
+        h.XKB_KEY_Delete => .delete,
+        h.XKB_KEY_Home => .home,
+        h.XKB_KEY_Left => .left,
+        h.XKB_KEY_Up => .up,
+        h.XKB_KEY_Right => .right,
+        h.XKB_KEY_Down => .down,
+        h.XKB_KEY_Prior => .page_up,
+        h.XKB_KEY_Next => .page_down,
+        h.XKB_KEY_End => .end,
+        h.XKB_KEY_Insert => .insert,
+        h.XKB_KEY_F1 => .f1,
+        h.XKB_KEY_F2 => .f2,
+        h.XKB_KEY_F3 => .f3,
+        h.XKB_KEY_F4 => .f4,
+        h.XKB_KEY_F5 => .f5,
+        h.XKB_KEY_F6 => .f6,
+        h.XKB_KEY_F7 => .f7,
+        h.XKB_KEY_F8 => .f8,
+        h.XKB_KEY_F9 => .f9,
+        h.XKB_KEY_F10 => .f10,
+        h.XKB_KEY_F11 => .f11,
+        h.XKB_KEY_F12 => .f12,
+        h.XKB_KEY_F13 => .f13,
+        h.XKB_KEY_F14 => .f14,
+        h.XKB_KEY_F15 => .f15,
+        h.XKB_KEY_F16 => .f16,
+        h.XKB_KEY_F17 => .f17,
+        h.XKB_KEY_F18 => .f18,
+        h.XKB_KEY_F19 => .f19,
+        h.XKB_KEY_F20 => .f20,
+        h.XKB_KEY_F21 => .f21,
+        h.XKB_KEY_F22 => .f22,
+        h.XKB_KEY_F23 => .f23,
+        h.XKB_KEY_F24 => .f24,
+        h.XKB_KEY_Shift_L => .left_shift,
+        h.XKB_KEY_Shift_R => .right_shift,
+        h.XKB_KEY_Control_L => .left_control,
+        h.XKB_KEY_Control_R => .right_control,
+        h.XKB_KEY_Caps_Lock => .caps_lock,
+        h.XKB_KEY_Alt_L => .left_alt,
+        h.XKB_KEY_Alt_R => .right_alt,
+        h.XKB_KEY_Super_L => .left_gui,
+        h.XKB_KEY_space => .space,
+        h.XKB_KEY_apostrophe => .apostrophe,
+        h.XKB_KEY_comma => .comma,
+        h.XKB_KEY_minus => .minus,
+        h.XKB_KEY_period => .dot,
+        h.XKB_KEY_slash => .slash,
+        h.XKB_KEY_0 => .@"0",
+        h.XKB_KEY_1 => .@"1",
+        h.XKB_KEY_2 => .@"2",
+        h.XKB_KEY_3 => .@"3",
+        h.XKB_KEY_4 => .@"4",
+        h.XKB_KEY_5 => .@"5",
+        h.XKB_KEY_6 => .@"6",
+        h.XKB_KEY_7 => .@"7",
+        h.XKB_KEY_8 => .@"8",
+        h.XKB_KEY_9 => .@"9",
+        h.XKB_KEY_semicolon => .semicolon,
+        h.XKB_KEY_equal => .equals,
+        h.XKB_KEY_bracketleft => .left_bracket,
+        h.XKB_KEY_backslash => .backslash,
+        h.XKB_KEY_bracketright => .right_bracket,
+        h.XKB_KEY_grave => .grave,
+        h.XKB_KEY_a => .a,
+        h.XKB_KEY_b => .b,
+        h.XKB_KEY_c => .c,
+        h.XKB_KEY_d => .d,
+        h.XKB_KEY_e => .e,
+        h.XKB_KEY_f => .f,
+        h.XKB_KEY_g => .g,
+        h.XKB_KEY_h => .h,
+        h.XKB_KEY_i => .i,
+        h.XKB_KEY_j => .j,
+        h.XKB_KEY_k => .k,
+        h.XKB_KEY_l => .l,
+        h.XKB_KEY_m => .m,
+        h.XKB_KEY_n => .n,
+        h.XKB_KEY_o => .o,
+        h.XKB_KEY_p => .p,
+        h.XKB_KEY_q => .q,
+        h.XKB_KEY_r => .r,
+        h.XKB_KEY_s => .s,
+        h.XKB_KEY_t => .t,
+        h.XKB_KEY_u => .u,
+        h.XKB_KEY_v => .v,
+        h.XKB_KEY_w => .w,
+        h.XKB_KEY_x => .x,
+        h.XKB_KEY_y => .y,
+        h.XKB_KEY_z => .z,
+        else => null,
+    };
+}
 
 fn convertKey(key: u32) ?wio.Key {
     comptime var table: [127]wio.Key = undefined;
