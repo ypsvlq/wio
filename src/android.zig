@@ -621,14 +621,24 @@ fn threadMain() void {
 
     const main = @import("root").main;
     const info = @typeInfo(@TypeOf(main)).@"fn";
-    const args = if (info.params.len == 0)
+    const args = if (info.param_types.len == 0)
         .{}
-    else if (info.params[0].type.? == std.process.Init.Minimal)
-        .{std.process.Init.Minimal{ .args = .{ .vector = &.{} }, .environ = .{ .block = .{ .slice = &.{} } } }};
+    else if (info.param_types[0].? == std.process.Init.Minimal)
+        .{std.process.Init.Minimal{ .args = .{ .vector = &.{} }, .environ = .{ .block = .{ .slice = &.{} } } }}
+    else
+        @compileError("wio: Unsupported main() parameter type " ++ @typeName(info.param_types[0].?));
 
-    @call(.auto, main, args) catch |err| {
-        std.log.err("{s}", .{@errorName(err)});
-    };
+    const return_type = info.return_type orelse @compileError("wio: main() cannot be generic");
+    const return_info = @typeInfo(info.return_type.?);
+
+    if (return_type == void)
+        @call(.auto, main, args)
+    else if (return_info == .ErrorUnion and return_info.ErrorUnion.payload == void)
+        @call(.auto, main, args) catch |err| {
+            std.log.err("{s}", .{@errorName(err)});
+        }
+    else
+        @compileError("wio: Unsupported main() return type " ++ @typeName(info.return_type));
 
     std.process.exit(0);
 }
